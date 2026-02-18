@@ -109,9 +109,10 @@ No Rust CLI cron manager exists. koku fills that gap.
 - `ku log <name>` — per-job log viewing (requires per-job log files)
 - Notification hooks (`on_failure` command per job, webhook support)
 - Timed pause (`ku pause <name> --hours 24`)
-- `ku dash` — local web UI for status
 - Random schedule jitter (Jobber's `R`, Cronie's `~`)
 - Env vars per job in config
+
+Web dashboard is provided by kagaya (`ky serve`), which connects to koku's Unix socket for cron status, one-off runs, and pause/resume.
 
 ## Naming
 

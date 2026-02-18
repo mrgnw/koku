@@ -208,3 +208,135 @@ fn next_run(cron_expr: &str) -> Option<chrono::DateTime<Local>> {
 pub async fn execute_job_by_name(name: &str, state: &SchedulerState) {
 	execute_job(name, state).await;
 }
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn next_run_for_valid_cron() {
+		let result = next_run_for("* * * * *");
+		assert!(result.is_some());
+		let next = result.unwrap();
+		assert!(next > Local::now());
+	}
+
+	#[test]
+	fn next_run_for_specific_schedule() {
+		let result = next_run_for("0 0 * * *"); // midnight daily
+		assert!(result.is_some());
+		let next = result.unwrap();
+		assert_eq!(next.format("%H:%M").to_string(), "00:00");
+	}
+
+	#[test]
+	fn next_run_for_invalid_cron() {
+		assert!(next_run_for("not valid").is_none());
+		assert!(next_run_for("").is_none());
+		assert!(next_run_for("* * *").is_none());
+	}
+
+	#[test]
+	fn next_run_for_is_in_future() {
+		let now = Local::now();
+		let next = next_run_for("*/5 * * * *").unwrap();
+		assert!(next > now);
+	}
+
+	#[tokio::test]
+	async fn load_jobs_populates_state() {
+		let config = Config {
+			jobs: vec![
+				crate::config::JobConfig {
+					name: "a".to_string(),
+					cron: "* * * * *".to_string(),
+					command: "echo a".to_string(),
+					dir: None,
+					on_error: crate::config::ErrorPolicy::Continue,
+					overlap: false,
+					timeout: None,
+				},
+				crate::config::JobConfig {
+					name: "b".to_string(),
+					cron: "0 * * * *".to_string(),
+					command: "echo b".to_string(),
+					dir: None,
+					on_error: crate::config::ErrorPolicy::Continue,
+					overlap: false,
+					timeout: None,
+				},
+			],
+		};
+
+		let state = crate::state::new_state();
+		load_jobs(&config, &state).await;
+
+		let jobs = state.read().await;
+		assert_eq!(jobs.len(), 2);
+		assert!(jobs.contains_key("a"));
+		assert!(jobs.contains_key("b"));
+		assert!(jobs["a"].next_run.is_some());
+		assert!(jobs["b"].next_run.is_some());
+	}
+
+	#[tokio::test]
+	async fn reload_adds_and_removes_jobs() {
+		let config1 = Config {
+			jobs: vec![
+				crate::config::JobConfig {
+					name: "keep".to_string(),
+					cron: "* * * * *".to_string(),
+					command: "echo keep".to_string(),
+					dir: None,
+					on_error: crate::config::ErrorPolicy::Continue,
+					overlap: false,
+					timeout: None,
+				},
+				crate::config::JobConfig {
+					name: "remove".to_string(),
+					cron: "* * * * *".to_string(),
+					command: "echo remove".to_string(),
+					dir: None,
+					on_error: crate::config::ErrorPolicy::Continue,
+					overlap: false,
+					timeout: None,
+				},
+			],
+		};
+
+		let state = crate::state::new_state();
+		load_jobs(&config1, &state).await;
+
+		let config2 = Config {
+			jobs: vec![
+				crate::config::JobConfig {
+					name: "keep".to_string(),
+					cron: "* * * * *".to_string(),
+					command: "echo keep-updated".to_string(),
+					dir: None,
+					on_error: crate::config::ErrorPolicy::Continue,
+					overlap: false,
+					timeout: None,
+				},
+				crate::config::JobConfig {
+					name: "new".to_string(),
+					cron: "0 * * * *".to_string(),
+					command: "echo new".to_string(),
+					dir: None,
+					on_error: crate::config::ErrorPolicy::Continue,
+					overlap: false,
+					timeout: None,
+				},
+			],
+		};
+
+		reload_jobs(&config2, &state).await;
+
+		let jobs = state.read().await;
+		assert_eq!(jobs.len(), 2);
+		assert!(jobs.contains_key("keep"));
+		assert!(jobs.contains_key("new"));
+		assert!(!jobs.contains_key("remove"));
+		assert_eq!(jobs["keep"].config.command, "echo keep-updated");
+	}
+}

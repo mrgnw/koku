@@ -100,6 +100,183 @@ pub fn parse_duration(s: &str) -> Option<std::time::Duration> {
 	}
 }
 
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn parse_duration_seconds() {
+		assert_eq!(parse_duration("30s"), Some(std::time::Duration::from_secs(30)));
+	}
+
+	#[test]
+	fn parse_duration_minutes() {
+		assert_eq!(parse_duration("5m"), Some(std::time::Duration::from_secs(300)));
+	}
+
+	#[test]
+	fn parse_duration_hours() {
+		assert_eq!(parse_duration("2h"), Some(std::time::Duration::from_secs(7200)));
+	}
+
+	#[test]
+	fn parse_duration_millis() {
+		assert_eq!(parse_duration("500ms"), Some(std::time::Duration::from_millis(500)));
+	}
+
+	#[test]
+	fn parse_duration_with_whitespace() {
+		assert_eq!(parse_duration("  10s  "), Some(std::time::Duration::from_secs(10)));
+	}
+
+	#[test]
+	fn parse_duration_invalid_unit() {
+		assert_eq!(parse_duration("10d"), None);
+	}
+
+	#[test]
+	fn parse_duration_empty() {
+		assert_eq!(parse_duration(""), None);
+	}
+
+	#[test]
+	fn parse_duration_no_number() {
+		assert_eq!(parse_duration("s"), None);
+	}
+
+	#[test]
+	fn parse_duration_garbage() {
+		assert_eq!(parse_duration("abc"), None);
+	}
+
+	fn make_job(name: &str, cron: &str, command: &str) -> JobConfig {
+		JobConfig {
+			name: name.to_string(),
+			cron: cron.to_string(),
+			command: command.to_string(),
+			dir: None,
+			on_error: ErrorPolicy::Continue,
+			overlap: false,
+			timeout: None,
+		}
+	}
+
+	#[test]
+	fn validate_valid_config() {
+		let config = Config {
+			jobs: vec![make_job("test", "* * * * *", "echo hi")],
+		};
+		assert!(config.validate().is_empty());
+	}
+
+	#[test]
+	fn validate_empty_name() {
+		let config = Config {
+			jobs: vec![make_job("", "* * * * *", "echo hi")],
+		};
+		let errors = config.validate();
+		assert!(errors.iter().any(|e| e.contains("empty name")));
+	}
+
+	#[test]
+	fn validate_duplicate_names() {
+		let config = Config {
+			jobs: vec![
+				make_job("dup", "* * * * *", "echo a"),
+				make_job("dup", "* * * * *", "echo b"),
+			],
+		};
+		let errors = config.validate();
+		assert!(errors.iter().any(|e| e.contains("duplicate")));
+	}
+
+	#[test]
+	fn validate_bad_cron() {
+		let config = Config {
+			jobs: vec![make_job("test", "not a cron", "echo hi")],
+		};
+		let errors = config.validate();
+		assert!(errors.iter().any(|e| e.contains("invalid cron")));
+	}
+
+	#[test]
+	fn validate_empty_command() {
+		let config = Config {
+			jobs: vec![make_job("test", "* * * * *", "")],
+		};
+		let errors = config.validate();
+		assert!(errors.iter().any(|e| e.contains("empty command")));
+	}
+
+	#[test]
+	fn validate_bad_timeout() {
+		let mut job = make_job("test", "* * * * *", "echo hi");
+		job.timeout = Some("invalid".to_string());
+		let config = Config { jobs: vec![job] };
+		let errors = config.validate();
+		assert!(errors.iter().any(|e| e.contains("invalid timeout")));
+	}
+
+	#[test]
+	fn validate_good_timeout() {
+		let mut job = make_job("test", "* * * * *", "echo hi");
+		job.timeout = Some("30m".to_string());
+		let config = Config { jobs: vec![job] };
+		assert!(config.validate().is_empty());
+	}
+
+	#[test]
+	fn validate_multiple_errors() {
+		let config = Config {
+			jobs: vec![
+				make_job("", "bad cron", ""),
+			],
+		};
+		let errors = config.validate();
+		assert!(errors.len() >= 3);
+	}
+
+	#[test]
+	fn error_policy_default_is_continue() {
+		assert_eq!(ErrorPolicy::default(), ErrorPolicy::Continue);
+	}
+
+	#[test]
+	fn config_deserialize_toml() {
+		let toml_str = r#"
+[[job]]
+name = "test"
+cron = "* * * * *"
+command = "echo hi"
+on_error = "backoff"
+overlap = true
+timeout = "5m"
+"#;
+		let config: Config = toml::from_str(toml_str).unwrap();
+		assert_eq!(config.jobs.len(), 1);
+		assert_eq!(config.jobs[0].name, "test");
+		assert_eq!(config.jobs[0].on_error, ErrorPolicy::Backoff);
+		assert!(config.jobs[0].overlap);
+		assert_eq!(config.jobs[0].timeout.as_deref(), Some("5m"));
+	}
+
+	#[test]
+	fn config_deserialize_defaults() {
+		let toml_str = r#"
+[[job]]
+name = "minimal"
+cron = "0 * * * *"
+command = "ls"
+"#;
+		let config: Config = toml::from_str(toml_str).unwrap();
+		let job = &config.jobs[0];
+		assert_eq!(job.on_error, ErrorPolicy::Continue);
+		assert!(!job.overlap);
+		assert!(job.timeout.is_none());
+		assert!(job.dir.is_none());
+	}
+}
+
 pub const INIT_CONFIG: &str = r#"# koku — cron job configuration
 # Docs: see `ku check` to validate, `ku status` to view job states
 
