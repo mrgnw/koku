@@ -1,0 +1,22 @@
+[package]
+name = "koku"
+version = "0.1.0"
+edition = "2024"
+description = "A cron daemon and manager — 刻"
+
+[[bin]]
+name = "koku"
+path = "src/main.rs"
+
+[dependencies]
+muzan = { path = "../muzan", features = ["clap"] }
+tokio = { version = "1", features = ["full"] }
+croner = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+clap = { version = "4", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+comfy-table = "7"
+chrono = { version = "0.4", features = ["serde"] }
