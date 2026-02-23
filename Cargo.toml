@@ -2,6 +2,8 @@
 name = "koku"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/mrgnw/koku"
 description = "A cron daemon and manager — 刻"
 
 [[bin]]
@@ -9,7 +11,7 @@ name = "koku"
 path = "src/main.rs"
 
 [dependencies]
-muzan = { path = "../muzan", features = ["clap"] }
+muzan = { version = "0.1.0", path = "../muzan", features = ["clap"] }
 tokio = { version = "1", features = ["full"] }
 croner = "2"
 serde = { version = "1", features = ["derive"] }
