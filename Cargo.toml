@@ -13,10 +13,10 @@ path = "src/main.rs"
 [dependencies]
 muzan = { version = "0.1.0", path = "../muzan", features = ["clap"] }
 tokio = { version = "1", features = ["full"] }
-croner = "2"
+croner = "3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml = "0.8"
+toml = "1"
 clap = { version = "4", features = ["derive"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

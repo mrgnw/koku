@@ -55,7 +55,7 @@ impl Config {
             if !names.insert(&job.name) {
                 errors.push(format!("duplicate job name: {}", job.name));
             }
-            if let Err(e) = croner::Cron::new(&job.cron).parse() {
+            if let Err(e) = job.cron.parse::<croner::Cron>() {
                 errors.push(format!(
                     "job '{}': invalid cron expression '{}': {}",
                     job.name, job.cron, e

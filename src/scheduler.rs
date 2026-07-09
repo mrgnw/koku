@@ -204,7 +204,7 @@ async fn execute_job(name: &str, state: &SchedulerState) {
 }
 
 pub fn next_run_for(cron_expr: &str) -> Option<chrono::DateTime<Local>> {
-    let cron = Cron::new(cron_expr).parse().ok()?;
+    let cron = cron_expr.parse::<Cron>().ok()?;
     let now = Local::now();
     cron.find_next_occurrence(&now, false).ok()
 }
