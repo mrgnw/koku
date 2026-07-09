@@ -1,6 +1,6 @@
 [package]
 name = "koku"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/mrgnw/koku"
@@ -11,7 +11,7 @@ name = "koku"
 path = "src/main.rs"
 
 [dependencies]
-muzan = { version = "0.1.0", path = "../muzan", features = ["clap"] }
+muzan = { version = "0.1.1", path = "../muzan", features = ["clap"] }
 tokio = { version = "1", features = ["full"] }
 croner = "3"
 serde = { version = "1", features = ["derive"] }
